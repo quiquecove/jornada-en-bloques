@@ -1,20 +1,21 @@
 import type { EstudioPerdido } from '../jornada/urgencias'
-import { NOMBRES_TIPO, type Bloque } from '../jornada/tipos'
+import type { Bloque, TipoBloque } from '../jornada/tipos'
 
 interface Props {
   perdido: EstudioPerdido
+  nombres: Record<TipoBloque, string>
   alRecuperar: (bloque: Bloque) => void
   alCerrar: () => void
 }
 
-export function RecuperarEstudio({ perdido: { materia, minutos, recuperable }, alRecuperar, alCerrar }: Props) {
+export function RecuperarEstudio({ perdido: { materia, minutos, recuperable }, nombres, alRecuperar, alCerrar }: Props) {
   return (
     <section className="recuperar" role="status">
       <p>
-        La urgencia se ha llevado {minutos} min de {NOMBRES_TIPO[materia].toLowerCase()}.
+        La urgencia se ha llevado {minutos} min de {nombres[materia]}.
         {!recuperable && ' Hoy no quedan bloques de trabajo donde recuperarlos.'}
       </p>
-      <div className="acciones">
+      <div className="botones">
         {recuperable && (
           <button type="button" className="principal" onClick={() => alRecuperar(recuperable)}>
             Recuperar a las {recuperable.inicio}
