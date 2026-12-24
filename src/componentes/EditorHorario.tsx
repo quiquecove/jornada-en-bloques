@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { errorEnHorario, horarioRecomendado } from '../jornada/datos'
 import { cambiarTipo, cambiarTitulo, crearBloque, duracion, intercambiarConSiguiente } from '../jornada/horario'
-import { NOMBRES_TIPO, type BloqueHorario, type TipoBloque } from '../jornada/tipos'
+import type { BloqueHorario, TipoBloque } from '../jornada/tipos'
 import { useArrastre } from '../jornada/useArrastre'
 
 /** La clave identifica la fila en React, porque los bloques nuevos no tienen id. */
@@ -9,13 +9,22 @@ type Fila = BloqueHorario & { clave: number }
 
 interface Props {
   horario: BloqueHorario[]
+  nombres: Record<TipoBloque, string>
+  /** Indica si hay cambios sin guardar. */
+  alEditar: (hayCambios: boolean) => void
   alGuardar: (horario: BloqueHorario[]) => void
   alCancelar: () => void
 }
 
-export function EditorHorario({ horario, alGuardar, alCancelar }: Props) {
+export function EditorHorario({ horario, nombres, alEditar, alGuardar, alCancelar }: Props) {
   const [filas, setFilas] = useState<Fila[]>(() => horario.map((bloque, clave) => ({ ...bloque, clave })))
   const [error, setError] = useState<string | null>(null)
+
+  const inicial = useRef(filas)
+  useEffect(() => {
+    alEditar(filas !== inicial.current)
+    return () => alEditar(false)
+  }, [filas, alEditar])
 
   const cambiar = (clave: number, cambios: Partial<BloqueHorario>) =>
     setFilas((actuales) => actuales.map((f) => (f.clave === clave ? { ...f, ...cambios } : f)))
@@ -49,7 +58,7 @@ export function EditorHorario({ horario, alGuardar, alCancelar }: Props) {
           const sePuedeSubir = intercambiarConSiguiente(filas, i - 1) !== null
           const sePuedeBajar = intercambiarConSiguiente(filas, i) !== null
           return (
-          <li key={fila.clave} className={fila.clave === arrastrada ? 'fila arrastrada' : 'fila'}>
+          <li key={fila.clave} className={`fila ${fila.tipo.toLowerCase()}${fila.clave === arrastrada ? ' arrastrada' : ''}`}>
               {/* Con teclado se usan los botones de subir y bajar. */}
               <span className="asa" aria-hidden="true" onPointerDown={(e) => empezar(e, fila.clave)}>
                 ⠿
@@ -61,14 +70,14 @@ export function EditorHorario({ horario, alGuardar, alCancelar }: Props) {
               value={fila.titulo}
               maxLength={80}
               required
-              onChange={(e) => cambiar(fila.clave, cambiarTitulo(fila, e.target.value))}
+              onChange={(e) => cambiar(fila.clave, cambiarTitulo(fila, e.target.value, nombres))}
             />
             <select
               aria-label={`Tipo del bloque ${i + 1}`}
               value={fila.tipo}
-              onChange={(e) => cambiar(fila.clave, cambiarTipo(e.target.value as TipoBloque))}
+              onChange={(e) => cambiar(fila.clave, cambiarTipo(e.target.value as TipoBloque, nombres))}
             >
-              {Object.entries(NOMBRES_TIPO).map(([tipo, nombre]) => (
+              {Object.entries(nombres).map(([tipo, nombre]) => (
                 <option key={tipo} value={tipo}>
                   {nombre}
                 </option>
@@ -119,7 +128,7 @@ export function EditorHorario({ horario, alGuardar, alCancelar }: Props) {
 
       {error && <p role="alert">{error}</p>}
 
-      <div className="acciones">
+      <div className="botones">
         <button type="submit" className="principal">
           Guardar
         </button>
@@ -128,7 +137,7 @@ export function EditorHorario({ horario, alGuardar, alCancelar }: Props) {
         </button>
         <button
           type="button"
-          onClick={() => setFilas(horarioRecomendado(horario).map((bloque, clave) => ({ ...bloque, clave })))}
+          onClick={() => setFilas(horarioRecomendado(horario, nombres).map((bloque, clave) => ({ ...bloque, clave })))}
         >
           Usar el recomendado
         </button>

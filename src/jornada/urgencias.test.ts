@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { alternarHecho, datosIniciales, historialSemanal, jornadaDe, type Datos } from './datos'
+import { alternarHecho, datosIniciales, jornadaDe, type Datos } from './datos'
+import { diasDeSemana } from './metricas'
 import { empezarUrgencia, estudioPerdido, resumenUrgencias, terminarUrgencia, urgenciaActiva } from './urgencias'
 
 const HOY = '2026-12-22'
 const alas = (h: number, m: number, s = 0) => new Date(2026, 11, 22, h, m, s)
 const durante = (datos: Datos, desde: Date, hasta: Date) => terminarUrgencia(empezarUrgencia(datos, desde), hasta)
 const marcar = (datos: Datos, inicio: string) => alternarHecho(datos, HOY, jornadaDe(datos, HOY).find((b) => b.inicio === inicio)!)
-const certificacion = (datos: Datos) => historialSemanal(datos, HOY)[1]?.certificacion
+const certificacion = (datos: Datos) => diasDeSemana(datos, HOY)[1]?.CERTIFICACION
 
 // En el horario inicial hay certificación de 10:55 a 11:55 y trabajo de 12:05 a 13:05.
 describe('urgencias', () => {

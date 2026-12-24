@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+import { duracion } from '../jornada/horario'
 import { esDescanso, type Bloque } from '../jornada/tipos'
 
 interface Props {
@@ -15,6 +17,7 @@ export function ListaBloques({ bloques, idActual, alAlternarHecho }: Props) {
           <li
             key={bloque.id}
             className={`bloque ${bloque.tipo.toLowerCase()}${esActual ? ' actual' : ''}${bloque.hecho ? ' hecho' : ''}`}
+            style={{ '--minutos': duracion(bloque) ?? 0 } as CSSProperties}
             aria-current={esActual ? 'time' : undefined}
           >
             <span className="horas">
@@ -24,13 +27,13 @@ export function ListaBloques({ bloques, idActual, alAlternarHecho }: Props) {
             {esActual && <span className="etiqueta">Ahora</span>}
             {!esDescanso(bloque.tipo) && (
               <label className="marcar">
+                <span>Hecho</span>
                 <input
                   type="checkbox"
                   checked={bloque.hecho}
                   onChange={() => alAlternarHecho(bloque)}
-                  aria-label={`${bloque.titulo}, hecho`}
+                  aria-label={`${bloque.titulo}, ${bloque.inicio}, hecho`}
                 />
-                Hecho
               </label>
             )}
           </li>

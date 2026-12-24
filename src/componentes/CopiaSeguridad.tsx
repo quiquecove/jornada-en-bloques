@@ -25,7 +25,7 @@ export function CopiaSeguridad({ datos, hoy, alImportar }: Props) {
     if (!archivo) return
     try {
       const nuevos = leerDatos(await archivo.text())
-      if (window.confirm('Se sustituirán el horario y el historial de este navegador. ¿Continuar?')) {
+      if (window.confirm('Se sustituirán el horario, el historial y los ajustes de este navegador. ¿Continuar?')) {
         alImportar(nuevos)
         setMensaje('Copia importada.')
       }
@@ -37,10 +37,10 @@ export function CopiaSeguridad({ datos, hoy, alImportar }: Props) {
   }
 
   return (
-    <section className="copia">
+    <section>
       <h2>Copia de seguridad</h2>
       <p className="ayuda">Tus datos solo están en este navegador. Exporta una copia para guardarla o llevarla a otro equipo.</p>
-      <div className="acciones">
+      <div className="botones">
         <button type="button" onClick={exportar}>
           Exportar
         </button>

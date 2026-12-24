@@ -1,8 +1,8 @@
 import type { Bloque, BloqueHorario, TipoBloque } from './tipos'
 import { NOMBRES_TIPO, esDescanso } from './tipos'
-import { NOMBRES_CARGA, NOMBRES_PREFERENCIA, PLAN_NORMAL, aplicarPlan, conTipo, type Plan } from './plan'
-import { sumarDias, lunesDe } from './semana'
+import { NOMBRES_CARGA, PREFERENCIAS, PLAN_NORMAL, aplicarPlan, conTipo, type Plan } from './plan'
 import { duracion } from './horario'
+import { AJUSTES_INICIALES, leerAjustes, nombresDe, type Ajustes } from './ajustes'
 import { minutosReales, type Urgencia } from './urgencias'
 
 export type BloqueGuardado = BloqueHorario & { id: number }
@@ -26,27 +26,32 @@ export interface Datos {
   /** Bloques cambiados a mano un día: fecha, id del bloque y tipo. */
   cambios: Record<string, Record<string, TipoBloque>>
   urgencias: Urgencia[]
+  /**
+   * Se añadió sin subir de versión: una pestaña abierta con la app anterior apartaría
+   * los datos de una versión que no conoce y empezaría de cero.
+   */
+  ajustes: Ajustes
 }
 
-type FilaHorario = [titulo: string, tipo: TipoBloque, inicio: string, fin: string]
+type FilaHorario = [tipo: TipoBloque, inicio: string, fin: string]
 
 const HORARIO_RECOMENDADO: FilaHorario[] = [
-  ['Trabajo', 'TRABAJO', '08:30', '09:00'],
-  ['Daily', 'DAILY', '09:00', '09:30'],
-  ['Pausa', 'PAUSA', '09:30', '09:40'],
-  ['Trabajo', 'TRABAJO', '09:40', '10:40'],
-  ['Pausa', 'PAUSA', '10:40', '10:55'],
-  ['Certificación', 'CERTIFICACION', '10:55', '11:55'],
-  ['Pausa', 'PAUSA', '11:55', '12:05'],
-  ['Trabajo', 'TRABAJO', '12:05', '13:05'],
-  ['Pausa', 'PAUSA', '13:05', '13:15'],
-  ['Certificación', 'CERTIFICACION', '13:15', '14:05'],
-  ['Comida', 'COMIDA', '14:05', '15:05'],
-  ['Trabajo', 'TRABAJO', '15:05', '16:05'],
-  ['Pausa', 'PAUSA', '16:05', '16:15'],
-  ['Homelab', 'HOMELAB', '16:15', '17:05'],
-  ['Pausa', 'PAUSA', '17:05', '17:10'],
-  ['Certificación', 'CERTIFICACION', '17:10', '18:00'],
+  ['TRABAJO', '08:30', '09:00'],
+  ['DAILY', '09:00', '09:30'],
+  ['PAUSA', '09:30', '09:40'],
+  ['TRABAJO', '09:40', '10:40'],
+  ['PAUSA', '10:40', '10:55'],
+  ['CERTIFICACION', '10:55', '11:55'],
+  ['PAUSA', '11:55', '12:05'],
+  ['TRABAJO', '12:05', '13:05'],
+  ['PAUSA', '13:05', '13:15'],
+  ['CERTIFICACION', '13:15', '14:05'],
+  ['COMIDA', '14:05', '15:05'],
+  ['TRABAJO', '15:05', '16:05'],
+  ['PAUSA', '16:05', '16:15'],
+  ['HOMELAB', '16:15', '17:05'],
+  ['PAUSA', '17:05', '17:10'],
+  ['CERTIFICACION', '17:10', '18:00'],
 ]
 
 /** Horario de partida hasta la versión 2, para reconocer a quien no lo haya tocado. */
@@ -55,10 +60,10 @@ const HORARIO_ANTIGUO =
   'Certificación Claude 13:15,Comida 14:05,Trabajo 5 15:05,Pausa 16:05,Homelab Kubernetes 16:15,Pausa 17:05,Trabajo 6 17:10'
 
 /** Los bloques que empiezan a la misma hora que uno actual heredan su id y sus marcas. */
-export function horarioRecomendado(actual: BloqueHorario[]): BloqueHorario[] {
-  return HORARIO_RECOMENDADO.map(([titulo, tipo, inicio, fin]) => ({
+export function horarioRecomendado(actual: BloqueHorario[], nombres = NOMBRES_TIPO): BloqueHorario[] {
+  return HORARIO_RECOMENDADO.map(([tipo, inicio, fin]) => ({
     id: actual.find((b) => b.inicio === inicio)?.id ?? null,
-    titulo,
+    titulo: nombres[tipo],
     tipo,
     inicio,
     fin,
@@ -68,6 +73,7 @@ export function horarioRecomendado(actual: BloqueHorario[]): BloqueHorario[] {
 export function datosIniciales(): Datos {
   const vacios: Datos = {
     version: 4, siguienteId: 1, horario: [], hechos: [], planes: {}, cambios: {}, urgencias: [],
+    ajustes: AJUSTES_INICIALES,
   }
   return guardarHorario(vacios, horarioRecomendado([]))
 }
@@ -85,13 +91,22 @@ export function cambiarBloque(datos: Datos, fecha: string, id: number, tipo: Tip
   return { ...datos, cambios: { ...datos.cambios, [fecha]: { ...datos.cambios[fecha], [id]: tipo } } }
 }
 
+/** Al cambiar el nombre de una materia, lo toman también los bloques que llevaban el anterior. */
+export function cambiarAjustes(datos: Datos, ajustes: Ajustes): Datos {
+  const antes = nombresDe(datos.ajustes)
+  const despues = nombresDe(ajustes)
+  const horario = datos.horario.map((b) => (b.titulo === antes[b.tipo] ? { ...b, titulo: despues[b.tipo] } : b))
+  return { ...datos, ajustes, horario }
+}
+
 export function jornadaDe(datos: Datos, fecha: string): Bloque[] {
   const hechos = new Map(datos.hechos.filter((h) => h.fecha === fecha).map((h) => [h.bloqueId, h.tipo]))
-  return aplicarPlan(datos.horario, planDe(datos, fecha)).map((bloque) => {
+  const nombres = nombresDe(datos.ajustes)
+  return aplicarPlan(datos.horario, planDe(datos, fecha), nombres).map((bloque) => {
     if (esDescanso(bloque.tipo)) return { ...bloque, hecho: false }
     // Lo ya hecho no cambia de materia aunque después se cambie el plan del día.
     const tipo = hechos.get(bloque.id) ?? datos.cambios[fecha]?.[bloque.id] ?? bloque.tipo
-    return { ...conTipo(datos.horario, bloque, tipo), hecho: hechos.has(bloque.id) }
+    return { ...conTipo(datos.horario, bloque, tipo, nombres), hecho: hechos.has(bloque.id) }
   })
 }
 
@@ -138,23 +153,6 @@ export function guardarHorario(datos: Datos, bloques: BloqueHorario[]): Datos {
   return { ...datos, horario, siguienteId }
 }
 
-export interface DiaHistorial {
-  fecha: string
-  certificacion: number
-  homelab: number
-}
-
-/** Minutos de estudio de cada día, de lunes a domingo, de la semana que contiene la fecha. */
-export function historialSemanal(datos: Datos, fecha: string): DiaHistorial[] {
-  const lunes = lunesDe(fecha)
-  return Array.from({ length: 7 }, (_, i) => {
-    const dia = sumarDias(lunes, i)
-    const sumar = (tipo: TipoBloque) =>
-      datos.hechos.filter((h) => h.fecha === dia && h.tipo === tipo).reduce((total, h) => total + h.minutos, 0)
-    return { fecha: dia, certificacion: sumar('CERTIFICACION'), homelab: sumar('HOMELAB') }
-  })
-}
-
 const esObjeto = (valor: unknown): valor is Record<string, unknown> => typeof valor === 'object' && valor !== null
 const esId = (valor: unknown) => Number.isInteger(valor)
 const esTipo = (valor: unknown) => typeof valor === 'string' && Object.hasOwn(NOMBRES_TIPO, valor)
@@ -164,7 +162,7 @@ const esFecha = (valor: unknown) => typeof valor === 'string' && /^\d{4}-\d{2}-\
 const esPlan = (valor: unknown) =>
   esObjeto(valor) &&
   Object.hasOwn(NOMBRES_CARGA, String(valor.carga)) &&
-  Object.hasOwn(NOMBRES_PREFERENCIA, String(valor.preferencia))
+  (PREFERENCIAS as unknown[]).includes(valor.preferencia)
 
 /** Lleva los datos de versiones anteriores al formato actual, sin validarlos. */
 function migrar(valor: unknown): unknown {
@@ -207,7 +205,7 @@ export function leerDatos(texto: string): Datos {
     )
   if (!valido) throw new Error('El archivo no es una copia de Jornada en bloques.')
 
-  const datos = valor as unknown as Datos
+  const datos: Datos = { ...(valor as unknown as Datos), ajustes: leerAjustes(valor.ajustes) }
   const error = errorEnHorario(datos.horario)
   if (error) throw new Error(error)
 

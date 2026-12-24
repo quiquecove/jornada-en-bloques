@@ -49,13 +49,17 @@ export function intercambiarConSiguiente<T extends BloqueHorario>(bloques: T[], 
 }
 
 /** Al elegir un tipo, el bloque toma su nombre. */
-export function cambiarTipo(tipo: TipoBloque): Pick<BloqueHorario, 'tipo' | 'titulo'> {
-  return { tipo, titulo: NOMBRES_TIPO[tipo] }
+export function cambiarTipo(tipo: TipoBloque, nombres = NOMBRES_TIPO): Pick<BloqueHorario, 'tipo' | 'titulo'> {
+  return { tipo, titulo: nombres[tipo] }
 }
 
 /** Si se escribe el nombre de un tipo, el bloque pasa a ser de ese tipo; si no, conserva el suyo. */
-export function cambiarTitulo(bloque: BloqueHorario, titulo: string): Pick<BloqueHorario, 'tipo' | 'titulo'> {
+export function cambiarTitulo(
+  bloque: BloqueHorario,
+  titulo: string,
+  nombres = NOMBRES_TIPO,
+): Pick<BloqueHorario, 'tipo' | 'titulo'> {
   const escrito = titulo.trim().toLowerCase()
   const tipos = Object.keys(NOMBRES_TIPO) as TipoBloque[]
-  return { titulo, tipo: tipos.find((tipo) => NOMBRES_TIPO[tipo].toLowerCase() === escrito) ?? bloque.tipo }
+  return { titulo, tipo: tipos.find((tipo) => nombres[tipo].toLowerCase() === escrito) ?? bloque.tipo }
 }

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  alternarHecho, cambiarBloque, cambiarPlan, datosIniciales, errorEnHorario, guardarHorario, historialSemanal, jornadaDe, leerDatos, planDe,
+  alternarHecho, cambiarAjustes, cambiarBloque, cambiarPlan, datosIniciales, errorEnHorario, guardarHorario, jornadaDe, leerDatos, planDe,
   type Datos,
 } from './datos'
+import { AJUSTES_INICIALES } from './ajustes'
 import { duracion } from './horario'
+import { diasDeSemana } from './metricas'
 import type { Plan } from './plan'
 import type { BloqueHorario } from './tipos'
 
@@ -54,7 +56,7 @@ describe('plan del día', () => {
     const marcado = alternar(datosIniciales(), MARTES, HOMELAB)
     const datos = cambiarPlan(marcado, MARTES, MUCHO_TRABAJO)
     expect(buscar(datos, MARTES, HOMELAB)).toMatchObject({ tipo: 'HOMELAB', hecho: true })
-    expect(historialSemanal(datos, MARTES)[1]).toMatchObject({ homelab: 50 })
+    expect(diasDeSemana(datos, MARTES)[1]).toMatchObject({ HOMELAB: 50 })
   })
 })
 
@@ -65,7 +67,7 @@ describe('pasar un bloque a otra materia', () => {
     const datos = cambiarBloque(datosIniciales(), MARTES, TRABAJO, 'CERTIFICACION')
     expect(buscar(datos, MARTES, TRABAJO)).toMatchObject({ tipo: 'CERTIFICACION', titulo: 'Certificación' })
     expect(buscar(datos, LUNES, TRABAJO)?.tipo).toBe('TRABAJO')
-    expect(historialSemanal(alternar(datos, MARTES, TRABAJO), MARTES)[1]).toMatchObject({ certificacion: 60 })
+    expect(diasDeSemana(alternar(datos, MARTES, TRABAJO), MARTES)[1]).toMatchObject({ CERTIFICACION: 60 })
   })
 
   it('elegir un plan descarta los cambios a mano', () => {
@@ -107,12 +109,38 @@ describe('historial semanal', () => {
     datos = guardarHorario(datos, [nuevo('Otro', '09:00', '10:00')])
 
     for (const fecha of [LUNES, '2026-12-23', '2026-12-27']) {
-      const semana = historialSemanal(datos, fecha)
+      const semana = diasDeSemana(datos, fecha)
       expect(semana).toHaveLength(7)
-      expect(semana[0]).toEqual({ fecha: LUNES, certificacion: 50, homelab: 0 })
-      expect(semana[6]).toEqual({ fecha: '2026-12-27', certificacion: 0, homelab: 50 })
-      expect(semana.reduce((t, d) => t + d.certificacion + d.homelab, 0)).toBe(100)
+      expect(semana[0]).toEqual({ fecha: LUNES, CERTIFICACION: 50, HOMELAB: 0 })
+      expect(semana[6]).toEqual({ fecha: '2026-12-27', CERTIFICACION: 0, HOMELAB: 50 })
+      expect(semana.reduce((t, d) => t + d.CERTIFICACION + d.HOMELAB, 0)).toBe(100)
     }
+  })
+})
+
+describe('ajustes', () => {
+  it('cambiar el nombre de una materia renombra sus bloques, salvo los que tienen nombre propio', () => {
+    const inicial = datosIniciales()
+    const conPropio = guardarHorario(inicial, inicial.horario.map((b) => (b.id === 6 ? { ...b, titulo: 'Repaso' } : b)))
+    const nombres = { ...AJUSTES_INICIALES.nombres, CERTIFICACION: 'CKA' }
+    const datos = cambiarAjustes(conPropio, { ...AJUSTES_INICIALES, nombres })
+    expect(buscar(datos, LUNES, CERTIFICACION)?.titulo).toBe('CKA')
+    expect(buscar(datos, LUNES, 6)?.titulo).toBe('Repaso')
+  })
+
+  it('los datos guardados antes de que existieran conservan todo y toman los iniciales', () => {
+    const { ajustes: _, ...anterior } = alternar(datosIniciales(), LUNES, CERTIFICACION)
+    const datos = leerDatos(JSON.stringify(anterior))
+    expect(datos).toEqual({ ...anterior, ajustes: AJUSTES_INICIALES })
+  })
+
+  it('un ajuste dañado no impide leer el resto', () => {
+    const ajustes = {
+      ...AJUSTES_INICIALES, paleta: 'X', metas: { CERTIFICACION: -5, HOMELAB: 90 }, examen: 'mañana', diasEstudio: [6, 0, 9],
+    }
+    expect(leerDatos(JSON.stringify({ ...datosIniciales(), ajustes })).ajustes).toEqual({
+      ...AJUSTES_INICIALES, metas: { CERTIFICACION: 600, HOMELAB: 90 }, diasEstudio: [0, 6],
+    })
   })
 })
 

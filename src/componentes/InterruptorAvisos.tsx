@@ -15,7 +15,7 @@ export function InterruptorAvisos({ estado, alAlternar }: Props) {
 
   return (
     <div>
-      <label>
+      <label className="casilla">
         <input
           type="checkbox"
           checked={estado === 'activados'}

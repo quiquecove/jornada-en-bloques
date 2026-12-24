@@ -12,9 +12,9 @@ export function sumarDias(texto: string, dias: number): string {
   return fechaLocal(fecha)
 }
 
-/** 0 -> "–", 50 -> "50 min", 60 -> "1 h", 100 -> "1 h 40 min". */
-export function formatearMinutos(total: number): string {
-  if (total === 0) return '–'
+/** 0 -> "–" o el texto que se indique, 50 -> "50 min", 60 -> "1 h", 100 -> "1 h 40 min". */
+export function formatearMinutos(total: number, cero = '–'): string {
+  if (total === 0) return cero
   const horas = Math.floor(total / 60)
   const minutos = total % 60
   return [horas > 0 && `${horas} h`, minutos > 0 && `${minutos} min`].filter(Boolean).join(' ')

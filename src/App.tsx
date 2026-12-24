@@ -1,16 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { Cabecera, type Vista } from './componentes/Cabecera'
 import { CambioDeBloque } from './componentes/CambioDeBloque'
+import { CintaDelDia } from './componentes/CintaDelDia'
 import { CopiaSeguridad } from './componentes/CopiaSeguridad'
 import { CuentaAtras } from './componentes/CuentaAtras'
 import { EditorHorario } from './componentes/EditorHorario'
-import { Historial } from './componentes/Historial'
-import { InterruptorAvisos } from './componentes/InterruptorAvisos'
 import { ListaBloques } from './componentes/ListaBloques'
+import { MetasSemana } from './componentes/MetasSemana'
+import { Metricas } from './componentes/Metricas'
+import { PanelAjustes } from './componentes/PanelAjustes'
 import { PlanDelDia } from './componentes/PlanDelDia'
 import { RecuperarEstudio } from './componentes/RecuperarEstudio'
 import { UrgenciaEnMarcha } from './componentes/UrgenciaEnMarcha'
-import { alternarHecho, cambiarBloque, cambiarPlan, guardarHorario, jornadaDe, planDe } from './jornada/datos'
+import { nombresDe } from './jornada/ajustes'
+import { alternarHecho, cambiarAjustes, cambiarBloque, cambiarPlan, guardarHorario, jornadaDe, planDe } from './jornada/datos'
 import { calcularEstado, fechaLocal, segundosDelDia } from './jornada/estadoJornada'
+import { estudioEntre } from './jornada/metricas'
 import { useAhora } from './jornada/useAhora'
 import { useAvisos } from './jornada/useAvisos'
 import { useDatos } from './jornada/useDatos'
@@ -27,8 +32,23 @@ export function App() {
   const urgencia = urgenciaActiva(datos, hoy)
   const [perdido, setPerdido] = useState<EstudioPerdido | null>(null)
   const avisos = useAvisos(bloques, ahora, urgencia !== null)
-  const [vista, setVista] = useState<'jornada' | 'editor' | 'historial'>('jornada')
-  const volver = () => setVista('jornada')
+  const [vista, setVista] = useState<Vista>('jornada')
+  const [sinGuardar, setSinGuardar] = useState(false)
+  const nombres = nombresDe(datos.ajustes)
+  const { apariencia, paleta, segundos } = datos.ajustes
+
+  const irA = (nueva: Vista) => {
+    if (nueva === vista) return
+    if (sinGuardar && !window.confirm('Los cambios del horario no se han guardado. ¿Salir sin guardarlos?')) return
+    setVista(nueva)
+    window.scrollTo(0, 0)
+  }
+
+  useLayoutEffect(() => {
+    const raiz = document.documentElement
+    raiz.dataset.paleta = paleta
+    raiz.dataset.apariencia = apariencia
+  }, [apariencia, paleta])
 
   function terminar() {
     if (!urgencia) return
@@ -41,25 +61,43 @@ export function App() {
   // El estado se deriva de la hora en cada render; no se guarda para que no se desincronice.
   const estado = calcularEstado(bloques, ahora)
 
+  const tituloPestana =
+    estado.tipo === 'en-bloque' && !urgencia
+      ? `${Math.ceil(estado.segundosRestantes / 60)} min, ${estado.bloque.titulo}`
+      : 'Jornada en bloques'
+  useEffect(() => {
+    document.title = tituloPestana
+  }, [tituloPestana])
+
   return (
     <main>
-      <h1>Jornada en bloques</h1>
+      <Cabecera vista={vista} alCambiar={irA} />
       {urgencia ? (
-        <UrgenciaEnMarcha segundos={Math.max(0, segundosDelDia(ahora) - urgencia.inicio)} alTerminar={terminar} />
+        <UrgenciaEnMarcha
+          segundos={Math.max(0, segundosDelDia(ahora) - urgencia.inicio)}
+          compacta={vista !== 'jornada'}
+          alTerminar={terminar}
+        />
       ) : (
-        <CuentaAtras estado={estado}>
+        <CuentaAtras
+          estado={estado}
+          conSegundos={segundos}
+          estudioHoy={estudioEntre(datos, hoy, hoy)}
+          compacta={vista !== 'jornada'}
+        >
           <div className="botones">
             {estado.tipo === 'en-bloque' && (
               <CambioDeBloque
                 bloque={estado.bloque}
                 estudio={plan.preferencia === 'HOMELAB' ? 'HOMELAB' : 'CERTIFICACION'}
+                nombres={nombres}
                 alCambiar={(tipo) => guardar(cambiarBloque(datos, hoy, estado.bloque.id, tipo))}
               />
             )}
             {estado.tipo !== 'terminada' && (
               <button
                 type="button"
-                className="urgencia"
+               
                 onClick={() => {
                   setPerdido(null)
                   guardar(empezarUrgencia(datos, ahora))
@@ -74,6 +112,7 @@ export function App() {
       {perdido && !urgencia && (
         <RecuperarEstudio
           perdido={perdido}
+          nombres={nombres}
           alRecuperar={(bloque) => {
             guardar(cambiarBloque(datos, hoy, bloque.id, perdido.materia))
             setPerdido(null)
@@ -82,50 +121,53 @@ export function App() {
         />
       )}
       {errorAlGuardar && (
-        <p role="alert">El navegador no ha podido guardar el cambio. Exporta una copia desde el historial para no perderlo.</p>
+        <p role="alert">El navegador no ha podido guardar el cambio. Exporta una copia desde Ajustes para no perderlo.</p>
       )}
 
-      {vista === 'historial' && (
-        <>
-          <Historial datos={datos} hoy={hoy} alVolver={volver} />
+      {vista === 'metricas' && <Metricas datos={datos} hoy={hoy} nombres={nombres} />}
+
+      {vista === 'ajustes' && (
+        <PanelAjustes
+          ajustes={datos.ajustes}
+          avisos={avisos}
+          alCambiar={(ajustes) => guardar(cambiarAjustes(datos, ajustes))}
+        >
           <CopiaSeguridad datos={datos} hoy={hoy} alImportar={guardar} />
-        </>
+        </PanelAjustes>
       )}
 
       {vista === 'editor' && (
         <EditorHorario
           horario={datos.horario}
+          nombres={nombres}
+          alEditar={setSinGuardar}
           alGuardar={(horario) => {
             guardar(guardarHorario(datos, horario))
-            volver()
+            setVista('jornada')
           }}
-          alCancelar={volver}
+          alCancelar={() => setVista('jornada')}
         />
       )}
 
       {vista === 'jornada' && (
         <>
-          <PlanDelDia
-            plan={plan}
-            bloques={bloques}
-            alCambiar={(nuevo) => guardar(cambiarPlan(datos, hoy, nuevo))}
-          />
-          <div className="opciones">
-            <InterruptorAvisos estado={avisos.estado} alAlternar={avisos.alternar} />
-            <div className="botones">
-              <button type="button" onClick={() => setVista('historial')}>
-                Ver historial
-              </button>
-              <button type="button" onClick={() => setVista('editor')}>
-                Editar horario
-              </button>
+          <CintaDelDia bloques={bloques} segundosAhora={segundosDelDia(ahora)} />
+          <div className="hoy">
+            <ListaBloques
+              bloques={bloques}
+              idActual={estado.tipo === 'en-bloque' ? estado.bloque.id : null}
+              alAlternarHecho={(bloque) => guardar(alternarHecho(datos, hoy, bloque))}
+            />
+            <div className="lateral">
+              <PlanDelDia
+                plan={plan}
+                bloques={bloques}
+                nombres={nombres}
+                alCambiar={(nuevo) => guardar(cambiarPlan(datos, hoy, nuevo))}
+              />
+              <MetasSemana datos={datos} hoy={hoy} nombres={nombres} alAjustar={() => irA('ajustes')} />
             </div>
           </div>
-          <ListaBloques
-            bloques={bloques}
-            idActual={estado.tipo === 'en-bloque' ? estado.bloque.id : null}
-            alAlternarHecho={(bloque) => guardar(alternarHecho(datos, hoy, bloque))}
-          />
         </>
       )}
     </main>
