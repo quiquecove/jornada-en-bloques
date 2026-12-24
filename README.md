@@ -27,6 +27,10 @@ El estudio es de la materia que elijas; en equilibrado, dos de cada tres bloques
 
 Las reglas están en `src/jornada/plan.ts`.
 
+## Mover bloques
+
+En «Hoy», arrastra un bloque en la barra del día o por ⠿ en la lista (con teclado, flechas arriba y abajo sobre ⠿). Cada bloque conserva su duración y las pausas siguen entre bloque y bloque. Solo cambia el día de hoy; para todos los días, usa «Horario».
+
 ## Urgencias
 
 El botón «Urgencia» para lo que estés haciendo y cronometra la interrupción. Al terminarla, el tiempo se descuenta del bloque de estudio y puedes recuperarlo en el siguiente bloque de trabajo. Si dura menos de un minuto, no se guarda.

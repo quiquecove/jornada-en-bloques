@@ -33,7 +33,12 @@ export function EditorHorario({ horario, nombres, alEditar, alGuardar, alCancela
     const nuevas = intercambiarConSiguiente(filas, indice)
     if (nuevas) setFilas(nuevas)
   }
-  const { lista, arrastrada, empezar } = useArrastre(filas, intercambiar)
+  const { lista, arrastrada, empezar } = useArrastre<Fila, HTMLOListElement>({
+    filas,
+    clave: (fila) => fila.clave,
+    vecino: (indice, sentido) => (filas[indice + sentido] ? indice + sentido : null),
+    mover: (indice, sentido) => intercambiar(sentido === 1 ? indice : indice - 1),
+  })
 
   const anadir = () => {
     const clave = Math.max(-1, ...filas.map((f) => f.clave)) + 1

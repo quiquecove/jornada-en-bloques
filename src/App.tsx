@@ -13,9 +13,10 @@ import { PlanDelDia } from './componentes/PlanDelDia'
 import { RecuperarEstudio } from './componentes/RecuperarEstudio'
 import { UrgenciaEnMarcha } from './componentes/UrgenciaEnMarcha'
 import { nombresDe } from './jornada/ajustes'
-import { alternarHecho, cambiarAjustes, cambiarBloque, cambiarPlan, guardarHorario, jornadaDe, planDe } from './jornada/datos'
+import { alternarHecho, cambiarAjustes, cambiarBloque, cambiarPlan, estaMovido, guardarHorario, jornadaDe, moverEnElDia, planDe, recuperarOrden } from './jornada/datos'
 import { calcularEstado, fechaLocal, segundosDelDia } from './jornada/estadoJornada'
 import { estudioEntre } from './jornada/metricas'
+import type { Bloque } from './jornada/tipos'
 import { useAhora } from './jornada/useAhora'
 import { useAvisos } from './jornada/useAvisos'
 import { useDatos } from './jornada/useDatos'
@@ -49,6 +50,8 @@ export function App() {
     raiz.dataset.paleta = paleta
     raiz.dataset.apariencia = apariencia
   }, [apariencia, paleta])
+
+  const mover = (bloque: Bloque, sentido: 1 | -1) => guardar(moverEnElDia(datos, hoy, bloque.id, sentido))
 
   function terminar() {
     if (!urgencia) return
@@ -151,13 +154,24 @@ export function App() {
 
       {vista === 'jornada' && (
         <>
-          <CintaDelDia bloques={bloques} segundosAhora={segundosDelDia(ahora)} />
+          <CintaDelDia bloques={bloques} segundosAhora={segundosDelDia(ahora)} alMover={mover} />
           <div className="hoy">
-            <ListaBloques
-              bloques={bloques}
-              idActual={estado.tipo === 'en-bloque' ? estado.bloque.id : null}
-              alAlternarHecho={(bloque) => guardar(alternarHecho(datos, hoy, bloque))}
-            />
+            <div>
+              <ListaBloques
+                bloques={bloques}
+                idActual={estado.tipo === 'en-bloque' ? estado.bloque.id : null}
+                alAlternarHecho={(bloque) => guardar(alternarHecho(datos, hoy, bloque))}
+                alMover={mover}
+              />
+              {estaMovido(datos, hoy) && (
+                <p className="orden">
+                  Has cambiado el orden solo para hoy.{' '}
+                  <button type="button" className="enlace" onClick={() => guardar(recuperarOrden(datos, hoy))}>
+                    Volver al orden del horario
+                  </button>
+                </p>
+              )}
+            </div>
             <div className="lateral">
               <PlanDelDia
                 plan={plan}

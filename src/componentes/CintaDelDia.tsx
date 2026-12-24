@@ -1,13 +1,23 @@
 import { horaASegundos } from '../jornada/estadoJornada'
+import { vecino } from '../jornada/horario'
 import type { Bloque } from '../jornada/tipos'
+import { useArrastre } from '../jornada/useArrastre'
 
 interface Props {
   bloques: Bloque[]
   segundosAhora: number
+  alMover: (bloque: Bloque, sentido: 1 | -1) => void
 }
 
-/** El día a escala: cada bloque ocupa según lo que dura. La lista da los mismos datos en texto. */
-export function CintaDelDia({ bloques, segundosAhora }: Props) {
+/** El día a escala: cada bloque ocupa según lo que dura. La lista permite lo mismo con texto y teclado. */
+export function CintaDelDia({ bloques, segundosAhora, alMover }: Props) {
+  const { lista, arrastrada, empezar } = useArrastre<Bloque, HTMLDivElement>({
+    filas: bloques,
+    clave: (bloque) => bloque.id,
+    vecino: (indice, sentido) => vecino(bloques, indice, sentido),
+    mover: (indice, sentido) => alMover(bloques[indice]!, sentido),
+    eje: 'x',
+  })
   const primero = bloques[0]
   const ultimo = bloques.at(-1)
   if (!primero || !ultimo) return null
@@ -20,12 +30,13 @@ export function CintaDelDia({ bloques, segundosAhora }: Props) {
 
   return (
     <div className="cinta" aria-hidden="true">
-      <div className="pista">
+      <div className="pista" ref={lista}>
         {bloques.map((b) => (
           <span
             key={b.id}
-            className={`tramo-dia ${b.tipo.toLowerCase()}${b.hecho ? ' hecho' : ''}`}
+            className={`tramo-dia ${b.tipo.toLowerCase()}${b.hecho ? ' hecho' : ''}${b.id === arrastrada ? ' arrastrada' : ''}`}
             title={`${b.titulo}, ${b.inicio} – ${b.fin}`}
+            onPointerDown={(e) => empezar(e, b.id)}
             style={{
               left: posicion(horaASegundos(b.inicio)),
               width: `calc(${((horaASegundos(b.fin) - horaASegundos(b.inicio)) / total) * 100}% - 2px)`,

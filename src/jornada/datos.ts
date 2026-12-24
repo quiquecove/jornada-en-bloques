@@ -1,7 +1,7 @@
 import type { Bloque, BloqueHorario, TipoBloque } from './tipos'
 import { NOMBRES_TIPO, esDescanso } from './tipos'
 import { NOMBRES_CARGA, PREFERENCIAS, PLAN_NORMAL, aplicarPlan, conTipo, type Plan } from './plan'
-import { duracion } from './horario'
+import { duracion, moverBloque } from './horario'
 import { AJUSTES_INICIALES, leerAjustes, nombresDe, type Ajustes } from './ajustes'
 import { minutosReales, type Urgencia } from './urgencias'
 
@@ -15,6 +15,8 @@ export interface BloqueHecho {
   minutos: number
 }
 
+export type Horas = Pick<BloqueHorario, 'inicio' | 'fin'>
+
 /** Todo lo que guarda la app. Es también el formato de la copia de seguridad. */
 export interface Datos {
   version: 4
@@ -26,8 +28,10 @@ export interface Datos {
   /** Bloques cambiados a mano un día: fecha, id del bloque y tipo. */
   cambios: Record<string, Record<string, TipoBloque>>
   urgencias: Urgencia[]
+  /** Bloques movidos un día: fecha, id del bloque y sus horas de ese día. */
+  horas: Record<string, Record<string, Horas>>
   /**
-   * Se añadió sin subir de versión: una pestaña abierta con la app anterior apartaría
+   * Como `horas`, se añadió sin subir de versión: una pestaña abierta con la app anterior apartaría
    * los datos de una versión que no conoce y empezaría de cero.
    */
   ajustes: Ajustes
@@ -72,7 +76,7 @@ export function horarioRecomendado(actual: BloqueHorario[], nombres = NOMBRES_TI
 
 export function datosIniciales(): Datos {
   const vacios: Datos = {
-    version: 4, siguienteId: 1, horario: [], hechos: [], planes: {}, cambios: {}, urgencias: [],
+    version: 4, siguienteId: 1, horario: [], hechos: [], planes: {}, cambios: {}, urgencias: [], horas: {},
     ajustes: AJUSTES_INICIALES,
   }
   return guardarHorario(vacios, horarioRecomendado([]))
@@ -83,12 +87,39 @@ export function planDe(datos: Datos, fecha: string): Plan {
 }
 
 export function cambiarPlan(datos: Datos, fecha: string, plan: Plan): Datos {
-  // Elegir un plan empieza el día de cero: descarta los bloques cambiados a mano.
-  return { ...datos, planes: { ...datos.planes, [fecha]: plan }, cambios: { ...datos.cambios, [fecha]: {} } }
+  // Elegir un plan empieza el día de cero: descarta los bloques cambiados o movidos a mano.
+  return {
+    ...recuperarOrden(datos, fecha),
+    planes: { ...datos.planes, [fecha]: plan },
+    cambios: { ...datos.cambios, [fecha]: {} },
+  }
 }
 
 export function cambiarBloque(datos: Datos, fecha: string, id: number, tipo: TipoBloque): Datos {
   return { ...datos, cambios: { ...datos.cambios, [fecha]: { ...datos.cambios[fecha], [id]: tipo } } }
+}
+
+/** Mueve un bloque un puesto, solo ese día. Si no se puede, no cambia nada. */
+export function moverEnElDia(datos: Datos, fecha: string, id: number, sentido: 1 | -1): Datos {
+  const jornada = jornadaDe(datos, fecha)
+  const movida = moverBloque(jornada, jornada.findIndex((b) => b.id === id), sentido)
+  if (!movida) return datos
+  const horas = Object.fromEntries(movida.map(({ id, inicio, fin }) => [id, { inicio, fin }]))
+  return { ...datos, horas: { ...datos.horas, [fecha]: horas } }
+}
+
+export const estaMovido = (datos: Datos, fecha: string) => Object.hasOwn(datos.horas, fecha)
+
+/** Devuelve los bloques de ese día a las horas del horario. */
+export function recuperarOrden(datos: Datos, fecha: string): Datos {
+  const { [fecha]: _, ...horas } = datos.horas
+  return { ...datos, horas }
+}
+
+/** Coloca los bloques movidos ese día. Si ya no encajan con el horario, manda el horario. */
+function conHorasDelDia<T extends BloqueGuardado>(bloques: T[], horas: Record<string, Horas> = {}): T[] {
+  const colocados = porHora(bloques.map((b) => ({ ...b, ...horas[b.id] })))
+  return errorEnHorario(colocados) ? bloques : colocados
 }
 
 /** Al cambiar el nombre de una materia, lo toman también los bloques que llevaban el anterior. */
@@ -102,7 +133,8 @@ export function cambiarAjustes(datos: Datos, ajustes: Ajustes): Datos {
 export function jornadaDe(datos: Datos, fecha: string): Bloque[] {
   const hechos = new Map(datos.hechos.filter((h) => h.fecha === fecha).map((h) => [h.bloqueId, h.tipo]))
   const nombres = nombresDe(datos.ajustes)
-  return aplicarPlan(datos.horario, planDe(datos, fecha), nombres).map((bloque) => {
+  const planificados = aplicarPlan(datos.horario, planDe(datos, fecha), nombres)
+  return conHorasDelDia(planificados, datos.horas[fecha]).map((bloque) => {
     if (esDescanso(bloque.tipo)) return { ...bloque, hecho: false }
     // Lo ya hecho no cambia de materia aunque después se cambie el plan del día.
     const tipo = hechos.get(bloque.id) ?? datos.cambios[fecha]?.[bloque.id] ?? bloque.tipo
@@ -140,7 +172,7 @@ function porHora<T extends BloqueHorario>(bloques: T[]): T[] {
   return bloques.toSorted((a, b) => a.inicio.localeCompare(b.inicio))
 }
 
-/** Los bloques que siguen conservan su id y, con él, sus marcas. */
+/** Los bloques que siguen conservan su id y, con él, sus marcas. El día pasa a seguir el horario nuevo. */
 export function guardarHorario(datos: Datos, bloques: BloqueHorario[]): Datos {
   let siguienteId = datos.siguienteId
   const horario = porHora(bloques).map(({ id, titulo, tipo, inicio, fin }) => ({
@@ -150,7 +182,7 @@ export function guardarHorario(datos: Datos, bloques: BloqueHorario[]): Datos {
     inicio,
     fin,
   }))
-  return { ...datos, horario, siguienteId }
+  return { ...datos, horario, siguienteId, horas: {} }
 }
 
 const esObjeto = (valor: unknown): valor is Record<string, unknown> => typeof valor === 'object' && valor !== null
@@ -163,6 +195,16 @@ const esPlan = (valor: unknown) =>
   esObjeto(valor) &&
   Object.hasOwn(NOMBRES_CARGA, String(valor.carga)) &&
   (PREFERENCIAS as unknown[]).includes(valor.preferencia)
+
+/** Descarta los días que no se entiendan: solo se pierde el orden de ese día. */
+function leerHoras(valor: unknown): Datos['horas'] {
+  if (!esObjeto(valor)) return {}
+  const validos = Object.entries(valor).filter(
+    ([fecha, dia]) =>
+      esFecha(fecha) && esObjeto(dia) && Object.values(dia).every((h) => esObjeto(h) && esHora(h.inicio) && esHora(h.fin)),
+  )
+  return Object.fromEntries(validos) as Datos['horas']
+}
 
 /** Lleva los datos de versiones anteriores al formato actual, sin validarlos. */
 function migrar(valor: unknown): unknown {
@@ -205,7 +247,7 @@ export function leerDatos(texto: string): Datos {
     )
   if (!valido) throw new Error('El archivo no es una copia de Jornada en bloques.')
 
-  const datos: Datos = { ...(valor as unknown as Datos), ajustes: leerAjustes(valor.ajustes) }
+  const datos: Datos = { ...(valor as unknown as Datos), horas: leerHoras(valor.horas), ajustes: leerAjustes(valor.ajustes) }
   const error = errorEnHorario(datos.horario)
   if (error) throw new Error(error)
 

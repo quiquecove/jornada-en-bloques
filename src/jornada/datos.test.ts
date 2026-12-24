@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  alternarHecho, cambiarAjustes, cambiarBloque, cambiarPlan, datosIniciales, errorEnHorario, guardarHorario, jornadaDe, leerDatos, planDe,
+  alternarHecho, cambiarAjustes, cambiarBloque, cambiarPlan, datosIniciales, errorEnHorario, guardarHorario, jornadaDe, leerDatos, moverEnElDia, planDe,
+  recuperarOrden,
   type Datos,
 } from './datos'
 import { AJUSTES_INICIALES } from './ajustes'
@@ -76,6 +77,30 @@ describe('pasar un bloque a otra materia', () => {
   })
 })
 
+describe('mover bloques un día', () => {
+  const horas = (datos: Datos, fecha: string) => jornadaDe(datos, fecha).map((b) => `${b.id} ${b.inicio}`)
+  const inicial = datosIniciales()
+  const movidos = moverEnElDia(alternar(inicial, MARTES, 6), MARTES, 6, -1)
+
+  it('cambia solo ese día, conserva la marca y se puede deshacer', () => {
+    expect(horas(movidos, MARTES).slice(3, 6)).toEqual(['6 09:40', '5 10:40', '4 10:55'])
+    expect(buscar(movidos, MARTES, 6)?.hecho).toBe(true)
+    expect(horas(movidos, LUNES)).toEqual(horas(inicial, LUNES))
+    expect(horas(recuperarOrden(movidos, MARTES), MARTES)).toEqual(horas(inicial, MARTES))
+    expect(leerDatos(JSON.stringify(movidos))).toEqual(movidos)
+  })
+
+  it('elegir un plan o editar el horario vuelve a sus horas', () => {
+    expect(horas(cambiarPlan(movidos, MARTES, MUCHO_TRABAJO), MARTES)).toEqual(horas(inicial, MARTES))
+    expect(horas(guardarHorario(movidos, movidos.horario), MARTES)).toEqual(horas(inicial, MARTES))
+  })
+
+  it('si las horas guardadas ya no encajan, manda el horario', () => {
+    const datos = { ...inicial, horas: { [MARTES]: { 6: { inicio: '09:00', fin: '10:00' } } } }
+    expect(horas(datos, MARTES)).toEqual(horas(inicial, MARTES))
+  })
+})
+
 describe('guardar el horario', () => {
   it('ordena, conserva las marcas y no reutiliza ids', () => {
     const marcado = alternar(datosIniciales(), LUNES, 1)
@@ -129,9 +154,9 @@ describe('ajustes', () => {
   })
 
   it('los datos guardados antes de que existieran conservan todo y toman los iniciales', () => {
-    const { ajustes: _, ...anterior } = alternar(datosIniciales(), LUNES, CERTIFICACION)
+    const { ajustes: _, horas: __, ...anterior } = alternar(datosIniciales(), LUNES, CERTIFICACION)
     const datos = leerDatos(JSON.stringify(anterior))
-    expect(datos).toEqual({ ...anterior, ajustes: AJUSTES_INICIALES })
+    expect(datos).toEqual({ ...anterior, horas: {}, ajustes: AJUSTES_INICIALES })
   })
 
   it('un ajuste dañado no impide leer el resto', () => {

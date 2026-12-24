@@ -427,6 +427,25 @@ button:disabled {
   border-radius: 0.1875rem;
 }
 
+.tramo-dia {
+  cursor: grab;
+  touch-action: none;
+  transition: left 0.15s;
+}
+
+/* La zona para agarrarlo ocupa todo el alto, también en las pausas. */
+.tramo-dia::after {
+  position: absolute;
+  inset: -0.875rem 0;
+  content: '';
+}
+
+.tramo-dia.arrastrada {
+  z-index: 1;
+  cursor: grabbing;
+  outline: 3px solid var(--tinta);
+}
+
 .tramo-dia.hecho { background: var(--color); }
 
 .tramo-dia.pausa,
@@ -437,6 +456,7 @@ button:disabled {
   inset-block: -0.375rem;
   width: 3px;
   margin-left: -1.5px;
+  pointer-events: none;
   background: var(--tinta);
   border-radius: 2px;
   box-shadow: 0 0 0 2px var(--fondo);
@@ -520,6 +540,29 @@ button:disabled {
 }
 
 .bloque.actual.hecho { color: #fff; }
+
+/* El contorno del bloque actual va por dentro, así que al arrastrarlo se distingue por la sombra. */
+.bloque.arrastrada { box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 0.35); }
+
+.bloque .asa {
+  min-height: 0;
+  align-self: stretch;
+  margin-left: -1rem;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+
+.bloque .asa:hover { box-shadow: none; }
+.bloque .asa:focus-visible { outline-offset: -4px; }
+
+.orden {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}
 
 .horas {
   flex: none;
@@ -1136,6 +1179,9 @@ tbody th::first-letter { text-transform: uppercase; }
 
   /* Solo queda la casilla; su aria-label mantiene el nombre completo. */
   .marcar span { display: none; }
+
+  /* El contorno ya señala el bloque actual, y el nombre necesita el sitio. */
+  .etiqueta { display: none; }
 
   /* En la franja solo cabe el tiempo; los botones están en «Hoy». */
   .losa.compacta:not(.en-urgencia) .botones { display: none; }
