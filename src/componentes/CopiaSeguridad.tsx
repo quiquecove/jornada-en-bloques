@@ -39,7 +39,7 @@ export function CopiaSeguridad({ datos, hoy, alImportar }: Props) {
   return (
     <section>
       <h2>Copia de seguridad</h2>
-      <p className="ayuda">Tus datos solo están en este navegador. Exporta una copia para guardarla o llevarla a otro equipo.</p>
+      <p className="ayuda">Los datos se guardan en este navegador. Exporta una copia para tenerla aparte o llevarla a otro equipo.</p>
       <div className="botones">
         <button type="button" onClick={exportar}>
           Exportar

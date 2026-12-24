@@ -5,12 +5,14 @@ import { CintaDelDia } from './componentes/CintaDelDia'
 import { CopiaSeguridad } from './componentes/CopiaSeguridad'
 import { CuentaAtras } from './componentes/CuentaAtras'
 import { EditorHorario } from './componentes/EditorHorario'
+import { ElegirDatos } from './componentes/ElegirDatos'
 import { ListaBloques } from './componentes/ListaBloques'
 import { MetasSemana } from './componentes/MetasSemana'
 import { Metricas } from './componentes/Metricas'
 import { PanelAjustes } from './componentes/PanelAjustes'
 import { PlanDelDia } from './componentes/PlanDelDia'
 import { RecuperarEstudio } from './componentes/RecuperarEstudio'
+import { Sincronizacion } from './componentes/Sincronizacion'
 import { UrgenciaEnMarcha } from './componentes/UrgenciaEnMarcha'
 import { nombresDe } from './jornada/ajustes'
 import { alternarHecho, cambiarAjustes, cambiarBloque, cambiarPlan, estaMovido, guardarHorario, jornadaDe, moverEnElDia, planDe, recuperarOrden } from './jornada/datos'
@@ -23,11 +25,13 @@ import { useDatos } from './jornada/useDatos'
 import {
   empezarUrgencia, estudioPerdido, terminarUrgencia, urgenciaActiva, type EstudioPerdido,
 } from './jornada/urgencias'
+import { useNube } from './nube/useNube'
 
 export function App() {
   const ahora = useAhora()
   const hoy = fechaLocal(ahora)
   const { datos, guardar, errorAlGuardar } = useDatos()
+  const nube = useNube(datos, guardar)
   const plan = planDe(datos, hoy)
   const bloques = useMemo(() => jornadaDe(datos, hoy), [datos, hoy])
   const urgencia = urgenciaActiva(datos, hoy)
@@ -123,6 +127,7 @@ export function App() {
           alCerrar={() => setPerdido(null)}
         />
       )}
+      {nube.enNube && <ElegirDatos aqui={datos} enNube={nube.enNube} alElegir={(cual) => void nube.elegir(cual)} />}
       {errorAlGuardar && (
         <p role="alert">El navegador no ha podido guardar el cambio. Exporta una copia desde Ajustes para no perderlo.</p>
       )}
@@ -135,6 +140,7 @@ export function App() {
           avisos={avisos}
           alCambiar={(ajustes) => guardar(cambiarAjustes(datos, ajustes))}
         >
+          <Sincronizacion nube={nube} />
           <CopiaSeguridad datos={datos} hoy={hoy} alImportar={guardar} />
         </PanelAjustes>
       )}

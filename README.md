@@ -49,7 +49,17 @@ Apariencia clara u oscura, cuatro combinaciones de colores, segundos en la cuent
 
 ## Datos
 
-Cada navegador guarda los suyos: no se sincronizan entre equipos, y borrar los datos del navegador los elimina. En «Ajustes» puedes exportar una copia e importarla en otro sitio.
+Se guardan en el navegador, y borrar los datos del navegador los elimina. Con la sincronización activada, hay además una copia en Firebase, igual en todos tus equipos. En «Ajustes» puedes exportar una copia e importarla en otro sitio.
+
+### Sincronizar con Firebase
+
+Opcional: mientras `src/nube/configuracion.ts` tenga `null`, la app no muestra nada de la nube.
+
+1. Crea un proyecto en Firebase, activa Google en Authentication y autoriza el dominio de la web.
+2. Crea la base de datos de Firestore y pega en su pestaña de reglas el contenido de `firestore.rules`: cada cuenta solo accede a su documento.
+3. Pon el `firebaseConfig` de tu app web en `src/nube/configuracion.ts`. No es secreto.
+
+Si dos equipos cambian cosas sin verse, la app pregunta con cuáles te quedas; los otros se guardan aparte en ese navegador. `VITE_EMULADOR=1` usa los emuladores locales (Auth en 9099 y Firestore en 8085).
 
 ## Publicar en GitHub Pages
 
@@ -57,7 +67,7 @@ Cada navegador guarda los suyos: no se sincronizan entre equipos, y borrar los d
 2. En Settings > Pages, elige «GitHub Actions» como origen.
 3. Cada push a `main` pasa los tests y publica.
 
-El repositorio y la web son públicos, pero tus datos no: no salen de tu navegador.
+El repositorio y la web son públicos, pero tus datos no: solo salen de tu navegador si activas la sincronización, y entonces van a tu proyecto de Firebase.
 
 ## Tipografía
 
